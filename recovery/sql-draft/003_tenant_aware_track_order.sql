@@ -1,7 +1,7 @@
--- Draft only. Derived from read-only SUSHI pg_get_functiondef() on 2026-12-09.
--- Not applied to any Supabase project.
--- Preserves current tracking response while resolving the restaurant by validated slug.
--- Empty search_path and schema-qualified table/function references are intentional.
+-- Draft only. Derived from SUSHI production pg_get_functiondef() on 2026-12-09.
+-- No Supabase project has been changed.
+-- Resolves the public tracking tenant by validated slug, preserving the response shape.
+-- The code hash and order lookup remain scoped to the resolved restaurant UUID.
 
 CREATE OR REPLACE FUNCTION public.consultar_pedido(p_codigo text, p_restaurante text DEFAULT 'sushi2'::text)
  RETURNS jsonb
