@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Script } from "node:vm";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const directory = dirname(fileURLToPath(import.meta.url));
+const htmlPath = join(directory, "index.html");
+const html = readFileSync(htmlPath, "utf8");
+
+function sectionBetween(start, end) {
+  const from = html.indexOf(start);
+  assert.notEqual(from, -1, "Início da seção não encontrado: " + start);
+  const to = html.indexOf(end, from + start.length);
+  assert.notEqual(to, -1, "Fim da seção não encontrado: " + end);
+  return html.slice(from, to);
+}
+
+test("o perfil atual deve pertencer ao UUID do restaurante carregado pela rota", () => {
+  const code = sectionBetween("async function currentProfile()", "async function logout()");
+  assert.match(code, /profile\.restaurante_id\s*!==\s*selectedRestaurantId/);
+  assert.match(code, /await client\.auth\.signOut\(\)/);
+  assert.match(code, /lastProfileValidationError/);
+});
+
+test("o login deve mostrar erro específico quando a conta é de outro restaurante", () => {
+  const code = sectionBetween("async function login(email,password)", "async function logout()");
+  assert.match(code, /lastProfileValidationError\s*\|\|/);
+  assert.match(code, /Esta conta pertence a outro restaurante/);
+});
+
+test("a aplicação do perfil repete a validação antes de carregar pedidos e equipe", () => {
+  const code = sectionBetween("async function applyRemoteProfile(p)", "async function bootRemote()");
+  assert.match(code, /p\.restaurante_id\s*!==\s*selectedRestaurantId/);
+  assert.ok(code.indexOf("p.restaurante_id!==selectedRestaurantId") < code.indexOf("PedidosDB.loadStaff"));
+  assert.ok(code.indexOf("p.restaurante_id!==selectedRestaurantId") < code.indexOf("PedidosDB.loadOrders"));
+});
+
+test("dados locais e códigos de acompanhamento são particionados por slug", () => {
+  assert.match(html, /const TENANT_STORAGE=String\(window\.PedidosDB\?\.restaurantSlug/);
+  assert.match(html, /MKEY='pedidos-whatsapp:'\+TENANT_STORAGE\+':orders'/);
+  assert.match(html, /CKEY='pedidos-whatsapp:'\+TENANT_STORAGE\+':customer'/);
+  assert.match(html, /const codeKey='pedidos-whatsapp:'\+TENANT_STORAGE\+':tracking:'\+d\.tk/);
+});
+
+test("o payload de pedido continua enviando o slug para validação no servidor", () => {
+  const code = sectionBetween("async function commitRemote(d)", "async function requestOnlinePayment()");
+  assert.match(code, /restaurante:PedidosDB\.restaurantSlug/);
+  assert.match(code, /PedidosDB\.createOrder\(payload\)/);
+});
+
+test("todos os scripts inline do HTML continuam sintaticamente válidos", () => {
+  const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)]
+    .map(match => match[1].trim())
+    .filter(Boolean);
+  assert.ok(scripts.length >= 2, "HTML deveria conter os dois scripts inline da aplicação");
+  scripts.forEach((source,index) => new Script(source,{filename:"inline-script-"+index+".js"}));
+});
