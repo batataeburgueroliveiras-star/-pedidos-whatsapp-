@@ -96,9 +96,9 @@ join pedidos p on p.id = i.pedido_id
 join produtos pr on pr.id = i.produto_id
 where p.restaurante_id <> pr.restaurante_id
 union all
-select 'perfil_restaurante', count(*)
-from perfis pf join restaurantes r on r.id = pf.restaurante_id
-where pf.restaurante_id <> r.id;
+select 'perfil_restaurante_sem_tenant', count(*)
+from perfis pf left join restaurantes r on r.id = pf.restaurante_id
+where r.id is null;
 
 -- 7) Totais por tenant para reconciliação da migração.
 select r.slug, r.nome,
