@@ -45,6 +45,10 @@ test("dados locais e códigos de acompanhamento são particionados por slug", ()
   assert.match(html, /MKEY='pedidos-whatsapp:'\+TENANT_STORAGE\+':orders'/);
   assert.match(html, /CKEY='pedidos-whatsapp:'\+TENANT_STORAGE\+':customer'/);
   assert.match(html, /const codeKey='pedidos-whatsapp:'\+TENANT_STORAGE\+':tracking:'\+d\.tk/);
+  assert.match(html, /function migrateLegacyGushiStorage\(\)/);
+  assert.match(html, /if\(TENANT_STORAGE!=='sushi2'\)return/);
+  assert.match(html, /\['bc-meus',MKEY\]/);
+  assert.match(html, /\['pedidos-whatsapp:cliente-v1',CKEY\]/);
 });
 
 test("o payload de pedido continua enviando o slug para validação no servidor", () => {
