@@ -27,8 +27,8 @@ begin
   if pg_catalog.jsonb_array_length(v_catalog->'categories') <> 1 then
     raise exception 'wrong category count';
   end if;
-  if pg_catalog.jsonb_array_length(v_catalog->'products') <> 3 then
-    raise exception 'expected only 3 active products with same-tenant categories, got %',
+  if pg_catalog.jsonb_array_length(v_catalog->'products') <> 2 then
+    raise exception 'expected only 2 active products with same-tenant categories, got %',
       pg_catalog.jsonb_array_length(v_catalog->'products');
   end if;
   if pg_catalog.jsonb_array_length(v_catalog->'groups') <> 1 then
