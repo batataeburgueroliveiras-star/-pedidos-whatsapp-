@@ -262,6 +262,28 @@ let PASSWORD_RECOVERY_MODE=false;
 let FIRST_ACCESS_MODE=false;
 const TENANT_STORAGE=String(window.PedidosDB?.restaurantSlug||'sushi2').trim().toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,63)||'invalid';
 const KEY='pedidos-whatsapp:'+TENANT_STORAGE+':legacy-state',SKEY='pedidos-whatsapp:'+TENANT_STORAGE+':legacy-session',MKEY='pedidos-whatsapp:'+TENANT_STORAGE+':orders',CKEY='pedidos-whatsapp:'+TENANT_STORAGE+':customer',$=s=>document.querySelector(s);
+function migrateLegacyGushiStorage(){
+ if(TENANT_STORAGE!=='sushi2')return;
+ try{
+  for(const pair of [['bc-meus',MKEY],['pedidos-whatsapp:cliente-v1',CKEY]]){
+   const [oldKey,newKey]=pair;
+   if(localStorage.getItem(newKey)===null){
+    const oldValue=localStorage.getItem(oldKey);
+    if(oldValue!==null)localStorage.setItem(newKey,oldValue);
+   }
+  }
+  const legacyPrefix='pedidos-whatsapp:tracking:',targetPrefix='pedidos-whatsapp:'+TENANT_STORAGE+':tracking:';
+  const keys=Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(key=>key&&key.startsWith(legacyPrefix));
+  for(const oldKey of keys){
+   const newKey=targetPrefix+oldKey.slice(legacyPrefix.length);
+   if(localStorage.getItem(newKey)===null){
+    const value=localStorage.getItem(oldKey);
+    if(value!==null)localStorage.setItem(newKey,value);
+   }
+  }
+ }catch(error){console.warn('Não foi possível migrar dados locais antigos do Gushi.',error);}
+}
+migrateLegacyGushiStorage();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const genCode=()=>[...crypto.getRandomValues(new Uint8Array(10))].map(b=>ALPHA[b%32]).join('');
