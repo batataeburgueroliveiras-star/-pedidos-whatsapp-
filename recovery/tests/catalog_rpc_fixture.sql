@@ -106,6 +106,23 @@ create table public.prato_dia_dias (
   dia_semana smallint not null
 );
 
+-- Public catalog data is read only through the SECURITY DEFINER RPC in this fixture.
+alter table public.restaurantes enable row level security;
+alter table public.categorias enable row level security;
+alter table public.produtos enable row level security;
+alter table public.grupos_adicionais enable row level security;
+alter table public.adicionais enable row level security;
+alter table public.produto_grupos_adicionais enable row level security;
+alter table public.taxas_entrega enable row level security;
+alter table public.cupons enable row level security;
+alter table public.combo_itens enable row level security;
+alter table public.prato_dia_dias enable row level security;
+
+revoke all on public.restaurantes, public.categorias, public.produtos,
+  public.grupos_adicionais, public.adicionais, public.produto_grupos_adicionais,
+  public.taxas_entrega, public.cupons, public.combo_itens, public.prato_dia_dias
+from anon, authenticated;
+
 insert into public.restaurantes
   (id,nome,slug,horario,whatsapp,pix_chave,tempo_preparo_min,pedido_minimo,taxa_padrao,aberto)
 values
