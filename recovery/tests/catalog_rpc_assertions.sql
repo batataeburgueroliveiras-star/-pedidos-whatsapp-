@@ -95,7 +95,16 @@ begin
   if has_function_privilege('authenticated', 'public.public_catalog_by_slug(text)', 'EXECUTE') is not true then
     raise exception 'authenticated must have EXECUTE';
   end if;
-  if has_function_privilege('public', 'public.public_catalog_by_slug(text)', 'EXECUTE') is true then
+  if exists (
+    select 1
+    from pg_catalog.pg_proc as p
+    cross join lateral pg_catalog.aclexplode(
+      coalesce(p.proacl, pg_catalog.acldefault('f', p.proowner))
+    ) as acl
+    where p.oid = 'public.public_catalog_by_slug(text)'::pg_catalog.regprocedure
+      and acl.grantee = 0
+      and acl.privilege_type = 'EXECUTE'
+  ) then
     raise exception 'PUBLIC must not have EXECUTE';
   end if;
 end;
