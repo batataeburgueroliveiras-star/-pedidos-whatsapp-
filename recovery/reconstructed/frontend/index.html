@@ -89,19 +89,18 @@ const fail=(e,p)=>{if(e)throw new Error((p?p+': ':'')+(e.message||String(e)));};
 const one=async(p,prefix)=>{const {data,error}=await p;fail(error,prefix);return data;};
 const many=async(p,prefix)=>(await one(p,prefix))||[];
 async function loadCatalog(){
- const restaurant=await one(client.from('restaurantes').select('id,nome,slug,horario,whatsapp,pix_chave,tempo_preparo_min,pedido_minimo,taxa_padrao,aberto').eq('slug',RESTAURANT_SLUG).single(),'Restaurante');
+ const catalog=await one(client.rpc('public_catalog_by_slug',{p_slug:RESTAURANT_SLUG}),'Catálogo');
+ if(!catalog||!catalog.restaurant||!catalog.restaurant.id||catalog.restaurant.slug!==RESTAURANT_SLUG){
+  throw new Error('Restaurante não encontrado ou catálogo indisponível.');
+ }
+ const restaurant=catalog.restaurant;
  selectedRestaurantId=restaurant.id;
- const [categories,products,groups,adds,links,fees,coupons,comboRows,weekdayRows]=await Promise.all([
-  many(client.from('categorias').select('id,nome,ordem,ativo').eq('restaurante_id',restaurant.id).eq('ativo',true).order('ordem'),'Categorias'),
-  many(client.from('produtos').select('id,restaurante_id,categoria_id,nome,descricao,preco,promocao_percentual,emoji,imagem_path,disponivel,ativo,is_combo,pausa_motivo,pausa_previsao').eq('restaurante_id',restaurant.id).eq('ativo',true).order('nome'),'Produtos'),
-  many(client.from('grupos_adicionais').select('id,nome,descricao,ativo,pausa_motivo,pausa_previsao').eq('restaurante_id',restaurant.id).eq('ativo',true),'Grupos'),
-  many(client.from('adicionais').select('id,grupo_id,nome,descricao,preco,ativo,disponivel,pausa_motivo,pausa_previsao').eq('restaurante_id',restaurant.id).eq('ativo',true).eq('disponivel',true),'Adicionais'),
-  many(client.from('produto_grupos_adicionais').select('produto_id,grupo_id,obrigatorio,minimo,maximo').eq('restaurante_id',restaurant.id),'Vínculos'),
-  many(client.from('taxas_entrega').select('id,bairro,valor,ativo').eq('restaurante_id',restaurant.id).eq('ativo',true).order('bairro'),'Taxas'),
-  many(client.from('cupons').select('codigo,percentual,ativo,valido_ate').eq('restaurante_id',restaurant.id).eq('ativo',true),'Cupons'),
-  many(client.from('combo_itens').select('combo_produto_id,produto_id,quantidade,ordem').eq('restaurante_id',restaurant.id).order('ordem'),'Itens dos combos'),
-  many(client.from('prato_dia_dias').select('produto_id,dia_semana').eq('restaurante_id',restaurant.id),'Dias dos pratos')
- ]);
+ const requiredArrays=['categories','products','groups','adds','links','fees','coupons','comboRows','weekdayRows'];
+ for(const key of requiredArrays){
+  if(!Array.isArray(catalog[key]))throw new Error('Resposta de catálogo inválida: '+key);
+ }
+ const {categories,products,groups,adds,links,fees,coupons,comboRows,weekdayRows}=catalog;
+ if(products.some(p=>p.restaurante_id!==restaurant.id))throw new Error('O catálogo retornou produto de outro restaurante.');
  const catMap=new Map(categories.map(x=>[x.id,x.nome])),groupMap=new Map(groups.map(x=>[x.id,x])),addsMap=new Map(),comboMap=new Map(),weekdayMap=new Map();
  for(const x of comboRows){const a=comboMap.get(x.combo_produto_id)||[];a.push(x);comboMap.set(x.combo_produto_id,a)}
  for(const x of weekdayRows){const a=weekdayMap.get(x.produto_id)||[];a.push(Number(x.dia_semana));weekdayMap.set(x.produto_id,a)}
@@ -115,6 +114,10 @@ async function loadCatalog(){
   for(const group of addGroups)for(const a of group.choices)flat.push([a.nome,Number(a.preco),a.id,group.id,group.name]);
   return {id:p.id,categoryId:p.categoria_id||null,cat:catMap.get(p.categoria_id)||'Outros',name:p.nome,desc:p.descricao||'',price:Number(p.preco),promo:Number(p.promocao_percentual||0),e:p.emoji||'🍽️',av:!!p.disponivel,ad:flat,addGroups,image:p.imagem_path||null,isCombo:!!p.is_combo,comboItems:(comboMap.get(p.id)||[]).map(x=>({name:(products.find(z=>z.id===x.produto_id)||{}).nome||'',qty:Number(x.quantidade||1)})),days:weekdayMap.get(p.id)||[]};
  });
+ return {restaurant:{id:restaurant.id,name:restaurant.nome,hours:restaurant.horario||'',open:!!restaurant.aberto,prep:Number(restaurant.tempo_preparo_min||25),min:Number(restaurant.pedido_minimo||0),fee:Number(restaurant.taxa_padrao||0),wa:restaurant.whatsapp||'',pix:restaurant.pix_chave||''},
+  categories:categories.map(x=>x.nome),categoryRows:categories,products:mappedProducts,fees:fees.map(x=>({id:x.id,nome:x.bairro,taxa:Number(x.valor),ativo:!!x.ativo})),
+  coupons:Object.fromEntries(coupons.filter(x=>!x.valido_ate||new Date(x.valido_ate)>new Date()).map(x=>[String(x.codigo).toUpperCase(),Number(x.percentual)]))};
+}
  return {restaurant:{id:restaurant.id,name:restaurant.nome,hours:restaurant.horario||'',open:!!restaurant.aberto,prep:Number(restaurant.tempo_preparo_min||25),min:Number(restaurant.pedido_minimo||0),fee:Number(restaurant.taxa_padrao||0),wa:restaurant.whatsapp||'',pix:restaurant.pix_chave||''},
   categories:categories.map(x=>x.nome),categoryRows:categories,products:mappedProducts,fees:fees.map(x=>({id:x.id,nome:x.bairro,taxa:Number(x.valor),ativo:!!x.ativo})),
   coupons:Object.fromEntries(coupons.filter(x=>!x.valido_ate||new Date(x.valido_ate)>new Date()).map(x=>[String(x.codigo).toUpperCase(),Number(x.percentual)]))};
@@ -254,7 +257,7 @@ async function unlinkGroup(productId,groupId){await requireAdminProfile();return
 function subscribeOrders(restaurantId,onChange){return client.channel('pedidos-'+restaurantId).on('postgres_changes',{event:'*',schema:'public',table:'pedidos',filter:'restaurante_id=eq.'+restaurantId},onChange).subscribe();}
 function subscribeCatalog(restaurantId,onChange){const channel=client.channel('cardapio-'+restaurantId);['categorias','produtos','grupos_adicionais','adicionais','produto_grupos_adicionais','combo_itens','prato_dia_dias'].forEach(table=>{channel.on('postgres_changes',{event:'*',schema:'public',table,filter:'restaurante_id=eq.'+restaurantId},payload=>onChange(table,payload));});return channel.subscribe(status=>{global.__pedidosCatalogRealtimeStatus=status;});}
 function removeChannel(channel){if(channel)client.removeChannel(channel);}
-global.PedidosDB={available:true,client,restaurantSlug:RESTAURANT_SLUG,loadCatalog,loadMenuAdmin,currentProfile,login,logout,saveConfig,saveCoupons,saveFee,createOrder,createPixPayment,createCardCheckout,getPaymentStatus,trackOrder,loadOrders,loadStaff,inviteStaff,setPriority,setStaffActive,createOccurrence,sendPasswordReset,completeFirstAccess,changeStatus,confirmPayment,updateProduct,archiveProduct,createProduct,createCombo,saveDishDays,createCategory,updateCategory,setCategoryActive,createGroup,updateGroup,setGroupActive,createAddition,updateAddition,setAdditionActive,linkGroup,unlinkGroup,subscribeOrders,subscribeCatalog,removeChannel};
+global.PedidosDB={available:true,client,restaurantSlug:RESTAURANT_SLUG,getRestaurantId:()=>selectedRestaurantId,loadCatalog,loadMenuAdmin,currentProfile,login,logout,saveConfig,saveCoupons,saveFee,createOrder,createPixPayment,createCardCheckout,getPaymentStatus,trackOrder,loadOrders,loadStaff,inviteStaff,setPriority,setStaffActive,createOccurrence,sendPasswordReset,completeFirstAccess,changeStatus,confirmPayment,updateProduct,archiveProduct,createProduct,createCombo,saveDishDays,createCategory,updateCategory,setCategoryActive,createGroup,updateGroup,setGroupActive,createAddition,updateAddition,setAdditionActive,linkGroup,unlinkGroup,subscribeOrders,subscribeCatalog,removeChannel};
 })(window);</script>
 <script>
 const REMOTE=!!(window.PedidosDB&&window.PedidosDB.available),TEST_MODE=/jsdom/i.test(navigator.userAgent);
@@ -583,10 +586,10 @@ document.addEventListener('pointerdown',unlockOrderAudio,{passive:true});
 
 let sharedOrderSoundUrl='',sharedOrderSoundCheckedAt=0,sharedOrderSoundBusy=false;
 async function sharedSoundRestaurantId(){
- const db=window.PedidosDB;if(!db||!db.client)return null;
- if(window.__pedidosSoundRestaurantId)return window.__pedidosSoundRestaurantId;
- const {data,error}=await db.client.from('restaurantes').select('id').eq('slug',db.restaurantSlug).single();
- if(error)throw error;window.__pedidosSoundRestaurantId=data.id;return data.id;
+ const db=window.PedidosDB;if(!db||typeof db.getRestaurantId!=='function')return null;
+ const restaurantId=db.getRestaurantId();
+ if(!restaurantId)throw new Error('Restaurante ainda não carregado para consultar o áudio.');
+ return restaurantId;
 }
 async function refreshSharedSound(force=false){
  if(!REMOTE||!SES||!window.PedidosDB?.client||sharedOrderSoundBusy)return;
