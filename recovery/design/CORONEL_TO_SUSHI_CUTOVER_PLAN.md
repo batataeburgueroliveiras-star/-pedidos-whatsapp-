@@ -1,0 +1,92 @@
+# Plano de unificação SUSHI + CORONEL — corte controlado
+
+**Estado:** desenho e validações de cliente; não é uma migração executada.
+**Ambiente:** somente branch de recuperação GitHub e testes Node isolados.
+**Produção:** nenhum banco, usuário, política, Edge Function, pedido, pagamento ou deployment foi alterado.
+
+## Decisão de arquitetura
+
+- Manter o aplicativo SUSHI como único frontend.
+- Manter o Supabase SUSHI como banco central da operação.
+- O acesso administrativo será por e-mail e senha aleatórios definidos pela proprietária.
+- O vínculo autoritativo será \`auth.uid() = perfis.id\` e \`perfis.restaurante_id\`.
+- O slug na URL seleciona a tela/catálogo, mas nunca concede permissão.
+- SUSHI/Gushi e CORONEL terão perfis, produtos, categorias, adicionais, combos, cupons, taxas e pedidos isolados por \`restaurante_id\`.
+- O banco e o app antigos do CORONEL ficam preservados até a homologação e o corte formal.
+
+## Estado real consultado
+
+### Supabase SUSHI — projeto \`owongkojakgbvouyuzow\`
+
+- Estado: ACTIVE_HEALTHY; PostgreSQL 17.12.
+- 1 restaurante: Gushi, slug \`sushi2\`, ID \`371cf108-b24b-4dcf-8a6a-e47d38c9b3cc\`.
+- 59 produtos, 16 categorias, 50 taxas de entrega, 7 pedidos.
+- 1 perfil e 1 usuário Auth; o usuário existente possui perfil.
+- As políticas RLS públicas atuais usam o slug literal \`sushi2\` em 11 tabelas.
+- RPC \`criar_pedido(jsonb)\` e \`consultar_pedido(text,text)\` continuam restritas ao SUSHI.
+
+### Supabase CORONEL — projeto \`cdelqxaunnoawctkespj\`
+
+- Estado: ACTIVE_HEALTHY; PostgreSQL 17.11.
+- 2 linhas em \`restaurantes\`:
+  - Coronel Gastrobar, slug \`coronel-gastrobar\`, ID \`9b4d38f7-f6b2-4d51-adaf-61522465c15d\`: 138 produtos, 19 categorias, 64 taxas, 14 pedidos e 1 perfil.
+  - Sushi, slug \`sushi2\`, ID \`371cf108-b24b-4dcf-8a6a-e47d38c9b3cc\`: nenhum produto, categoria, taxa, pedido ou perfil.
+- 2 usuários Auth no projeto, mas somente 1 deles tem perfil vinculado. Não reaproveitar contas antigas automaticamente.
+- A segunda linha chamada Sushi reaproveita o UUID real do Gushi. Não importar essa linha para o SUSHI nem tratá-la como fonte de catálogo do CORONEL.
+- As policies públicas foram feitas para banco isolado e algumas não filtram restaurante_id. Não copiá-las para uma base compartilhada.
+
+### Autenticação identificada no frontend recuperado
+
+O código já usa \`signInWithPassword({ email, password })\`, busca \`perfis\` pelo ID do usuário autenticado e rejeita perfis ausentes/inativos. O fluxo recuperado ainda não compara o tenant do perfil com o slug solicitado na URL; isso foi acrescentado como protótipo em \`tenant-auth.mjs\`, com testes unitários.
+
+A função Edge \`admin-convidar-funcionario\` existente só permite que um administrador ativo convide atendente/cozinha/entregador para o próprio restaurante. Ela não é um fluxo seguro para provisionar o administrador inicial de outro tenant.
+
+## Escopo da importação do CORONEL
+
+Importar para o restaurante CORONEL criado na base SUSHI, com remapeamento seguro de IDs e FKs:
+- restaurante e configurações públicas necessárias;
+- categorias e produtos;
+- grupos de adicionais e adicionais;
+- vínculos produto/grupo e exclusões de adicionais;
+- itens de combos e pratos por dia;
+- cupons;
+- taxas de entrega;
+- configurações de som, se o asset correspondente for mantido.
+
+Não importar a linha vazia Sushi do banco CORONEL. Não sobrescrever produtos, categorias, taxas, configurações ou dados operacionais do Gushi. Preservar o banco antigo do CORONEL como arquivo de histórico. Os 14 pedidos existentes não devem ser recriados como pedidos ativos na nova operação sem uma decisão específica de migração histórica; devem permanecer consultáveis no banco antigo até a política de arquivamento ser definida.
+
+A importação deve usar IDs novos ou um mapeamento determinístico por tabela; jamais confiar que UUIDs aleatórios não colidirão. Todas as FKs e tabelas dependentes precisam ser remapeadas dentro da mesma transação.
+
+## Requisitos obrigatórios antes de autenticação compartilhada
+
+1. Substituir as 11 policies públicas fixadas em \`sushi2\` por leitura pública por slug, preferencialmente via RPC de catálogo com retorno restrito a campos públicos.
+2. Manter perfil autenticado sempre amarrado a \`restaurante_atual()\`; INSERT/UPDATE também devem usar \`WITH CHECK\`.
+3. Todas as tabelas filhas de pedidos devem validar o restaurante do pedido pai.
+4. Validar relações categoria/produto/grupo/adicional/combo para impedir FKs cruzadas entre tenants.
+5. Ajustar RPCs de pedido para receber o contexto de catálogo e resolver o restaurante no servidor, sem aceitar UUID arbitrário do navegador.
+6. Preservar a proteção do SUSHI que impede avançar pedido online antes da confirmação de pagamento.
+7. Corrigir pagamentos/Asaas: atualmente há chave e webhook singleton, domínios SUSHI e consultas service-role por ID sem filtro explícito de tenant. Não ativar pagamentos do CORONEL até implementar configuração por restaurante, escopo explícito e idempotência.
+8. Isolar cache, localStorage, Realtime channels e Storage por restaurante.
+9. Fazer provisão do novo admin em operação privilegiada controlada, vinculando o UUID Auth ao perfil correto. Nenhuma senha deve ser gravada em arquivo, SQL versionado, frontend ou log.
+
+## Sequência de homologação e corte
+
+1. Preparar schema e migrações tenant-aware em PostgreSQL/Auth isolado.
+2. Rodar testes RLS negativos entre dois usuários sintéticos e dois restaurantes sintéticos.
+3. Executar regressões de pedidos, transições, impressão/alertas, cupons e taxas para o Gushi.
+4. Importar catálogo CORONEL em base de homologação e reconciliar contagens/relacionamentos.
+5. Criar a conta CORONEL com o e-mail e senha definidos pela proprietária; testar login, logout, troca de rota e isolamento.
+6. Homologar criação/rastreamento/cancelamento de pedido, taxas, adicionais obrigatórios/opcionais, combos, retirada/entrega e permissões.
+7. Homologar cobrança sandbox separada por restaurante, duplicidade/atraso de webhook, valor divergente e pagamento após cancelamento.
+8. Fazer backup verificável de ambos os projetos e registrar checksums/contagens.
+9. Somente após aprovação final, promover o novo frontend e aposentar o frontend antigo do CORONEL. Não excluir o banco antigo nem os pedidos históricos.
+
+## Bloqueios atuais
+
+- Não foi criada branch Supabase paga; a proprietária recusou o custo por hora.
+- Não foi executada migration nem teste RLS real num Postgres/Auth isolado.
+- O frontend publicado é um artefato HTML/JS recuperado, não o projeto-fonte original com módulos e pipeline. O módulo de login tenant-aware ainda não foi ligado ao artefato.
+- A conta CORONEL ainda não pode ser provisionada: as credenciais serão definidas pela proprietária e não devem ser inventadas ou registradas neste repositório.
+- Não existe evidência suficiente para desativar o app antigo ou alterar aliases/deployments.
+
+Por esses motivos, o protótipo de login e seus testes são progresso real, mas não representam autenticação multi-restaurante em produção nem conclusão do corte.
