@@ -34,7 +34,8 @@ test("o login repassa a mensagem específica de outro restaurante", () => {
 
 test("a aplicação do perfil repete a validação antes de carregar pedidos e equipe", () => {
   const code = sectionBetween("async function applyRemoteProfile(p)", "async function bootRemote()");
-  assert.match(code, /p\.restaurante_id\s*!==\s*selectedRestaurantId/);
+  assert.match(code, /p\.restaurante_id\s*!==\s*S\.restaurantId/);
+  assert.doesNotMatch(code, /selectedRestaurantId/);
   assert.ok(code.indexOf("p.restaurante_id!==selectedRestaurantId") < code.indexOf("PedidosDB.loadStaff"));
   assert.ok(code.indexOf("p.restaurante_id!==selectedRestaurantId") < code.indexOf("PedidosDB.loadOrders"));
 });
