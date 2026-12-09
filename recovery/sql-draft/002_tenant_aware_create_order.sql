@@ -212,7 +212,8 @@ begin
       values (v_pedido_id, v_prod.id, v_prod.nome, v_unit, (it->>'quantidade')::int, left(coalesce(it->>'observacao',''),200))
       returning id into v_item_id;
     for ad_id in select jsonb_array_elements_text(coalesce(it->'adicionais','[]'::jsonb)) loop
-      select * into v_ad from public.adicionais where id = ad_id::uuid;
+      select * into v_ad from public.adicionais where id = ad_id::uuid and restaurante_id = r.id;
+      if not found then raise exception 'adicional não pertence ao restaurante do pedido' using errcode = 'P0001'; end if;
       insert into public.itens_adicionais (item_id, adicional_id, nome_snapshot, preco_snapshot) values (v_item_id, v_ad.id, v_ad.nome, v_ad.preco);
     end loop;
   end loop;
@@ -224,8 +225,7 @@ begin
 
   return jsonb_build_object('pedido_id', v_pedido_id, 'numero', v_num, 'subtotal', v_subtotal, 'desconto', v_desc,
     'taxa', v_taxa, 'total', v_total, 'status', 'novo', 'reenviado', false);
-end $function$
-
+end $function$;
 
 revoke all on function public.criar_pedido(jsonb) from public;
 grant execute on function public.criar_pedido(jsonb) to anon, authenticated;
