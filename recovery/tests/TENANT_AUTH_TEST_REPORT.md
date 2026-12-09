@@ -6,8 +6,8 @@
 
 ## Resultado
 
-- 8 testes executados.
-- 8 aprovados.
+- 9 testes executados.
+- 9 aprovados.
 - 0 falhas.
 - 0 ignorados.
 
@@ -19,8 +19,9 @@
 4. Recusa de perfil inativo.
 5. Recusa de conta CORONEL tentando entrar na rota SUSHI.
 6. Recusa quando o restaurante retornado não corresponde ao restaurante do perfil.
-7. Falha de credenciais sem consulta de perfil.
-8. Rejeição de slug malicioso antes do login.
+7. Falha de credenciais encerra sessão anterior e não consulta perfil.
+8. Regressão: a conta Gushi continua válida na rota \`sushi2\`.
+9. Rejeição de slug malicioso antes do login.
 
 ## Limites
 
