@@ -1,97 +1,121 @@
-# Contratos de RPC e frontend — SUSHI multi-restaurante
+# Contratos de RPC — SUSHI multi-restaurante
 
-**Estado:** especificação de integração, ainda não conectada ao frontend nem ao banco ativo.
+**Estado:** contrato proposto com base nas funções e no HTML atualmente publicados. Nenhuma RPC foi criada ou alterada no banco ativo.
 
-## 1. Contexto do restaurante
+## 1. O que existe hoje
 
-- Rota pública: \`?restaurante=sushi2\` ou \`?restaurante=coronel-gastrobar\`.
-- O frontend normaliza o slug e solicita um catálogo público.
-- O backend resolve slug -> restaurante_id dentro do banco.
-- Para equipe, o login por e-mail/senha autentica o usuário; o backend busca \`perfis.id = auth.uid()\`, exige \`ativo = true\`, e deriva \`restaurante_id\` do próprio perfil.
-- O slug na rota é comparado à associação do perfil para bloquear navegação acidental entre restaurantes; nunca é usado como substituto do vínculo autenticado.
+### Frontend
 
-## 2. RPC pública de catálogo
+- Rota: `?restaurante=sushi2` (slug lido da URL; por padrão `sushi2`).
+- `loadCatalog()` resolve slug → restaurante UUID e filtra consultas de catálogo pelo UUID.
+- `currentProfile()` verifica sessão, usuário e perfil ativo, mas não compara `perfis.restaurante_id` com o UUID do restaurante carregado. Foi criado um patch isolado para cobrir essa lacuna.
+- `createOrder(payload)` chama `rpc('criar_pedido', {p: payload})` e o payload já inclui o slug em `restaurante`.
+- `trackOrder(code)` chama `consultar_pedido` com `p_restaurante` igual ao slug da rota.
+- Painéis usam UUID do perfil para consultar pedidos e iniciar canais Realtime filtrados.
 
-Nome sugerido: \`public_catalog_by_slug(p_slug text)\`.
+### RPC SUSHI atual
 
-Comportamento mínimo:
-1. Normaliza e valida o slug.
-2. Busca um único restaurante ativo/publicável e retorna campos públicos selecionados; nunca retorna \`pix_chave\` privada, credenciais, dados de equipe ou configurações internas.
-3. Filtra categorias/produtos/adicionais/grupos/cupons/taxas/combo_itens/prato_dia_dias exclusivamente pelo restaurante encontrado.
-4. Valida vínculos produto/grupo/adicional dentro do mesmo restaurante.
-5. Retorna a estrutura que o frontend consegue normalizar para os modelos existentes.
-6. Slug desconhecido/inativo retorna não encontrado, sem fallback para outro restaurante.
-7. A função não retorna pedidos, clientes, endereços ou pagamentos.
+`criar_pedido(jsonb)` é SECURITY DEFINER e tem `search_path=public, extensions`. No início, fixa o restaurante:
+`slug = 'sushi2' AND coalesce(p->>'restaurante','sushi2') = 'sushi2'`.
 
-A função pode ser SECURITY DEFINER para ler tabelas cujos SELECT serão removidos de anon, mas deve ficar em schema não exposto quando possível, usar search_path vazio, qualificar todas as relações, validar o slug, retornar campos explicitamente selecionados e ter EXECUTE somente para anon/authenticated conforme necessidade pública.
+A função já faz no servidor validações que precisam ser preservadas:
+- token de idempotência e código de rastreamento;
+- restaurante aberto e horário da modalidade;
+- nome/telefone, modalidade e quantidade de itens;
+- produto ativo/disponível do restaurante;
+- adicionais disponíveis e ligados ao produto;
+- adicionais duplicados e regras de mínimo/máximo/obrigatoriedade do grupo;
+- preço e promoção recalculados do banco;
+- cupom e desconto calculados do banco;
+- pedido mínimo e taxa de entrega por bairro/default;
+- modalidade/forma de pagamento e troco;
+- snapshots de produto/adicional no pedido;
+- gravação de pedido, cliente, itens, endereço, pagamento e histórico em transação.
 
-## 3. RPC de criação de pedido
+A versão SUSHI também permite `pix_online` e `cartao_online` e está protegida por regras adicionais que impedem avançar pedido online antes da confirmação de pagamento.
 
-Nome sugerido: \`public_create_order(p_restaurante_slug text, p_payload jsonb, p_idempotency_key text)\`.
+### RPC CORONEL atual
 
-Regras:
-- Resolver o restaurante no banco pelo slug, sem aceitar \`restaurante_id\` confiável do navegador.
-- Carregar produtos ativos/disponíveis do tenant; nunca aceitar preço, subtotal, taxa ou total enviados pelo navegador como autoridade.
-- Validar categoria/produto, grupo/adicional, vínculo do produto, flag obrigatório, mínimo e máximo de seleção, itens de combo e exclusões de adicionais.
-- Recalcular preços, promoções, descontos/cupons, modalidade, taxas de entrega, pedido mínimo, troco e total com dados atuais do restaurante.
-- Validar horário e modalidade no servidor com as regras existentes.
-- Criar cliente/pedido/itens/adicionais/endereço/pagamento numa única transação.
-- Gravar snapshot de nome/preço e dados relevantes no pedido para preservar o histórico após mudanças do cardápio.
-- Usar idempotência para evitar dois pedidos por retry/reenvio da mesma finalização.
-- Responder somente o necessário ao cliente: código de acompanhamento, identificador opaco/token e resumo mínimo.
+`criar_pedido(jsonb)` resolve o restaurante pelo slug recebido, com default `coronel-gastrobar`, e tem lógica parecida de validação/calculação. Contudo, não oferece os métodos online e não tem todas as proteções/constraints do SUSHI. Usar a lógica de resolução do slug como referência, mas não copiar o corpo CORONEL por cima do SUSHI.
 
-## 4. RPC de rastreamento
+### Rastreamento
 
-Nome sugerido: \`public_track_order(p_restaurante_slug text, p_codigo text)\`.
+- SUSHI `consultar_pedido(text,text)` rejeita qualquer slug diferente de `sushi2` e busca somente esse restaurante.
+- CORONEL `consultar_pedido(text,text)` resolve dinamicamente `p_restaurante`.
+- Ambas as funções são SECURITY DEFINER com `search_path=public, extensions`; revisar search_path, EXECUTE e dados retornados antes da adaptação.
 
-- Resolver slug para o restaurante.
-- Buscar somente pedido com \`restaurante_id\` desse restaurante e código válido.
-- Retornar status, itens/snapshots e estimativa permitida, sem expor telefone completo, endereço completo, observações privadas, eventos internos ou dados de pagamentos desnecessários.
-- Rate limit e token opaco/segredo de rastreamento precisam ser avaliados; código curto sozinho não deve virar autorização para PII.
+## 2. Contrato alvo — catálogo público
 
-## 5. RPCs autenticadas
+Nome proposto: `public_catalog_by_slug(p_slug text)`.
 
-- \`staff_change_order_status\`: exige JWT, perfil ativo, tenant derivado do perfil, função permitida, transição válida e pedido do mesmo tenant. Preserva bloqueio de pedido online enquanto o pagamento não estiver confirmado.
-- \`admin_save_config\`, \`admin_save_fee\`, \`admin_save_coupons\`: exigem admin ativo e operam somente no \`restaurante_atual()\`; não recebem restaurante_id arbitrário.
-- \`admin_invite_staff\`: valida JWT do chamador, admin ativo, função permitida e vincula o perfil ao restaurante do admin. Não aceita que o navegador envie um tenant de destino diferente.
-- \`admin_provision_restaurant_owner\`: fluxo privilegiado separado, executado apenas por proprietário/plataforma ou ferramenta segura, nunca a partir de um admin comum de restaurante.
+- Valida slug e resolve exatamente um restaurante publicável.
+- Retorna só campos que a página pública precisa.
+- Filtra todas as tabelas do catálogo pelo UUID resolvido.
+- Valida produtos, categorias, grupos, adicionais, combos e vínculos no mesmo tenant.
+- Não retorna equipe, clientes, pedidos, endereços ou pagamentos.
+- A chave Pix só pode ser incluída no retorno se for um dado de recebimento intencionalmente público e a API expuser um campo explicitamente autorizado para isso.
+- Slug desconhecido/inativo não pode cair no tenant padrão.
 
-## 6. Pagamentos
+Quando a RPC estiver homologada, remover SELECT público direto das tabelas-base que não forem mais necessárias ao cliente.
 
-A integração atual do SUSHI usa configuração singleton, uma chave Asaas e escopo de domínio SUSHI. O modelo alvo exige:
-- configuração de provedor/ambiente por restaurante;
-- segredo/credencial guardado somente no servidor;
-- associação explícita \`restaurante_id\` em tentativa/evento;
-- service role consultando pedido e pagamento sempre com tenant explícito;
-- webhook autenticado pela configuração/segredo da conta correta;
-- idempotência por tenant + referência/evento do provedor;
-- conferência do valor, moeda, pedido, tenant e estado antes de atualizar pedido;
-- testes de evento duplicado, atrasado, inválido, de outro tenant, valor divergente, estorno e pagamento após cancelamento.
+## 3. Contrato alvo — pedido público
 
-Não habilitar cobrança real do CORONEL no primeiro corte. Homologar apenas sandbox depois de adaptar o modelo.
+O primeiro corte pode manter a assinatura atual `criar_pedido(jsonb)` para reduzir alterações de interface, mas o servidor precisa:
+1. validar e normalizar `p->>'restaurante'`;
+2. resolver o restaurante em `restaurantes`, sem aceitar UUID de tenant enviado pelo navegador;
+3. bloquear slug ausente/inválido sem fallback para outra loja, exceto o comportamento legado explicitamente compatível de Gushi;
+4. usar o UUID resolvido em TODAS as consultas e gravações relacionadas;
+5. filtrar também os SELECTs finais que carregam produto/adicional para snapshots por restaurante;
+6. preservar integralmente cálculo de preço, promoção, cupom, taxa, horário, modalidade, adicionais obrigatórios, mínimo/máximo, idempotência e payment gating do SUSHI;
+7. criar cliente/pedido/itens/endereço/pagamento/histórico com tenant coerente;
+8. retornar somente os campos necessários ao checkout.
 
-## 7. Mudanças necessárias no frontend recuperado
+A função deve impedir FK cruzada, e a validação final deve ser executada em teste PostgreSQL/Auth isolado antes de qualquer aplicação real.
 
-- Resolver tenant slug antes de iniciar \`bootRemote()\`.
-- Trocar consultas diretas de catálogo (\`categorias\`, \`produtos\`, \`grupos_adicionais\`, \`adicionais\`, \`cupons\`, \`taxas_entrega\`, \`combo_itens\`, \`prato_dia_dias\`, vínculos e exclusões) pela RPC \`public_catalog_by_slug\`.
-- Login deve chamar o guard de tenant e preencher perfil/sessão somente após confirmar o restaurante.
-- Queries operacionais do painel precisam filtrar explicitamente \`restaurante_id\` e ainda depender das policies RLS.
-- Criar pedido e rastrear pedido devem chamar RPCs tenant-aware.
-- Realtime: canal e filtros incluem restaurante; dados continuam protegidos por RLS.
-- Cache/localStorage/sessionStorage: chave por \`restaurante_id\`; mudança de tenant invalida carrinho, dados carregados e subscriptions.
-- Sons/Storage: caminho por UUID do restaurante; cada upload deve ser autorizado para a pasta do próprio tenant.
-- Não reutilizar estado do SUSHI para CORONEL quando alternar rota em uma aba já aberta.
+## 4. Contrato alvo — rastreamento público
 
-## 8. Critérios de aceite de frontend
+Manter ou evoluir `consultar_pedido(text,text)` para:
+- validar slug;
+- resolver restaurante por slug;
+- localizar o código/hash dentro de `restaurante_id`;
+- retornar status e etapas mínimas;
+- evitar exposição de dados pessoais/endereço e detalhes de pagamento não essenciais;
+- aplicar rate limit ou token opaco de rastreamento conforme desenho de segurança;
+- rejeitar slug desconhecido sem fallback.
 
-- URL de Gushi continua carregando apenas Gushi e o login atual não perde compatibilidade.
-- URL do CORONEL carrega o catálogo CORONEL, sem produto Gushi.
-- Conta CORONEL não autentica em rota Gushi e vice-versa.
-- Recarregar a página mantém o tenant correto; logout limpa os dados protegidos.
-- Abrir duas abas de restaurantes diferentes não compartilha carrinho, cache ou subscriptions.
-- Nenhuma consulta direta pública consegue ler pedidos, clientes, perfis ou pagamentos.
-- Testes de pedido, adicionais obrigatórios/opcionais, combo, cupom, taxas, retirada/entrega e status passam para ambos.
+## 5. RPCs autenticadas e equipe
 
-## 9. Status real do código
+- Login: Auth valida email/senha; perfil ativo precisa ter `id=auth.uid()` e `restaurante_id` derivado do próprio perfil.
+- Guard do frontend compara UUID do perfil com o restaurante selecionado na rota, mas a autorização real vem de RLS e RPC.
+- `mudar_status` valida função, transição, pedido do mesmo tenant e bloqueia pedido online ainda pendente.
+- Configurações, taxas e cupons só alteram `restaurante_atual()`.
+- Convites continuam limitados a admin ativo do mesmo tenant.
+- Provisão inicial do admin CORONEL deve ser fluxo privilegiado isolado, não convite de funcionário nem conta Auth órfã reaproveitada.
 
-Os módulos \`tenant-auth.mjs\` e \`menu-import.mjs\` são protótipos isolados. Não estão importados pelo HTML publicado; nenhum contrato RPC acima foi criado no banco ativo; nenhuma função Edge ou pagamento foi alterado.
+## 6. Cache, Storage e Realtime
+
+- Cache/localStorage/sessionStorage namespaced por slug/UUID e limpo no logout/troca de contexto.
+- Realtime orders/catalog com canais/filters do UUID correto; RLS continua obrigatório.
+- Storage usa pasta `<restaurante_id>/...` e policy valida a sessão contra a pasta.
+- Áudio do CORONEL será copiado para a nova pasta sem sobrescrever o áudio do Gushi.
+
+## 7. Pagamentos
+
+O SUSHI atual usa configuração Asaas singleton, origem/domínio SUSHI e Edge Functions que usam service role. Antes de habilitar pagamento CORONEL:
+- configuração e segredo separados por restaurante;
+- service role filtra e valida tenant explicitamente;
+- webhook autentica a conta correta;
+- evento idempotente por tenant + referência;
+- valida valor, moeda, pedido, tenant e estado;
+- sandbox cobre duplicidade, atraso, valor divergente, estorno, cancelamento e webhook de outra conta.
+
+Não ativar cobrança real CORONEL no primeiro corte.
+
+## 8. Critérios de aceite
+
+- Gushi mantém login, cardápio, pedido, taxa, adicionais, combos e painel sem regressão.
+- CORONEL mostra somente seu catálogo e suas taxas.
+- Login cruzado encerra sessão.
+- Nenhuma leitura/escrita do painel atravessa tenant.
+- Criação de pedido e tracking resolvem o tenant no servidor.
+- Testes RLS/Auth reais e E2E com dois tenants aprovados.
