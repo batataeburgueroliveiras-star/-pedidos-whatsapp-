@@ -1,0 +1,37 @@
+name: Recovery tenant guard checks
+
+on:
+  push:
+    branches:
+      - recovery/sushi-app-snapshot-2026-12-09
+  pull_request:
+    branches:
+      - recovery/sushi-app-snapshot-2026-12-09
+
+permissions:
+  contents: read
+
+jobs:
+  unit-and-source-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated recovery branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test authentication and import prototypes
+        run: |
+          node --test \
+            recovery/prototype/tenant-context.test.mjs \
+            recovery/prototype/tenant-auth.test.mjs \
+            recovery/prototype/menu-import.test.mjs
+      - name: Test and parse recovered tenant-guard frontend
+        run: node --test recovery/reconstructed/frontend/tenant-guard.test.mjs
+      - name: Syntax-check prototype modules
+        run: |
+          node --check recovery/prototype/tenant-context.mjs
+          node --check recovery/prototype/tenant-auth.mjs
+          node --check recovery/prototype/menu-import.mjs
