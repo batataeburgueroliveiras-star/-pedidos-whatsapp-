@@ -31,6 +31,7 @@
 - 2 linhas em \`restaurantes\`:
   - Coronel Gastrobar, slug \`coronel-gastrobar\`, ID \`9b4d38f7-f6b2-4d51-adaf-61522465c15d\`: 138 produtos, 19 categorias, 64 taxas, 14 pedidos e 1 perfil.
   - Sushi, slug \`sushi2\`, ID \`371cf108-b24b-4dcf-8a6a-e47d38c9b3cc\`: nenhum produto, categoria, taxa, pedido ou perfil.
+- No CORONEL, há também 5 grupos de adicionais, 26 adicionais, 89 vínculos produto/grupo, 6 itens de combos, 1 configuração de som, 0 cupons, 0 pratos por dia e 0 exclusões de adicionais.
 - 2 usuários Auth no projeto, mas somente 1 deles tem perfil vinculado. Não reaproveitar contas antigas automaticamente.
 - A segunda linha chamada Sushi reaproveita o UUID real do Gushi. Não importar essa linha para o SUSHI nem tratá-la como fonte de catálogo do CORONEL.
 - As policies públicas foram feitas para banco isolado e algumas não filtram restaurante_id. Não copiá-las para uma base compartilhada.
