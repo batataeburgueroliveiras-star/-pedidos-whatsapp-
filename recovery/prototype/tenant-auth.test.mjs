@@ -114,13 +114,28 @@ test("não aceita registro de restaurante divergente do perfil", async () => {
   assert.equal(calls.signOut, 1);
 });
 
-test("falha de senha não consulta perfil", async () => {
+test("falha de senha encerra eventual sessão anterior e não consulta perfil", async () => {
   const { client, calls } = mockClient({ signInError: new Error("invalid login") });
   await assert.rejects(
     authenticateForRestaurant({ client, email: "owner@example.test", password: "x", requestedSlug: "sushi2" }),
     /E-mail ou senha inválidos/i
   );
   assert.equal(calls.lookups.length, 0);
+  assert.equal(calls.signOut, 1);
+});
+
+test("mantém a conta Gushi na própria rota", async () => {
+  const { client, calls } = mockClient({
+    profile: profileFor(sushiId),
+    restaurant: restaurantFor(sushiId, "sushi2", "Gushi")
+  });
+  const result = await authenticateForRestaurant({
+    client,
+    email: "owner@example.test",
+    password: "x",
+    requestedSlug: "sushi2"
+  });
+  assert.equal(result.restaurant.slug, "sushi2");
   assert.equal(calls.signOut, 0);
 });
 
