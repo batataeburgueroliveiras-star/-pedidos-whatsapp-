@@ -24,10 +24,12 @@ test("o perfil atual deve pertencer ao UUID do restaurante carregado pela rota",
   assert.match(code, /lastProfileValidationError/);
 });
 
-test("o login deve mostrar erro específico quando a conta é de outro restaurante", () => {
-  const code = sectionBetween("async function login(email,password)", "async function logout()");
-  assert.match(code, /lastProfileValidationError\s*\|\|/);
-  assert.match(code, /Esta conta pertence a outro restaurante/);
+test("o login repassa a mensagem específica de outro restaurante", () => {
+  const profileCode = sectionBetween("async function currentProfile()", "async function login(email,password)");
+  const loginCode = sectionBetween("async function login(email,password)", "async function logout()");
+  assert.match(profileCode, /lastProfileValidationError\s*=\s*'Esta conta pertence a outro restaurante/);
+  assert.match(profileCode, /await client\.auth\.signOut\(\)/);
+  assert.match(loginCode, /lastProfileValidationError\s*\|\|/);
 });
 
 test("a aplicação do perfil repete a validação antes de carregar pedidos e equipe", () => {
