@@ -89,6 +89,32 @@ Funções a revisar explicitamente:
 
 Não conceder EXECUTE a `anon` em funções administrativas. As RPCs públicas de catálogo, criação de pedido e rastreamento devem ter contratos distintos das RPCs administrativas e retornar somente dados mínimos.
 
+## 5A. Constraints, triggers e ações de exclusão — comparação executada
+
+A consulta a §pg_trigger§ confirmou que SUSHI tem cinco triggers de segurança de catálogo:
+- §trg_validar_combo_itens_tenant§ em §combo_itens§;
+- §trg_bloquear_adicional_excluido§ em §itens_adicionais§;
+- §trg_validar_prato_dia_tenant§ em §prato_dia_dias§;
+- §trg_validar_exclusao_adicional_tenant§ em §produto_adicionais_excluidos§;
+- §trg_validar_restaurante_produto_grupo§ em §produto_grupos_adicionais§.
+
+No CORONEL, entre as tabelas compartilhadas inspecionadas, só foi encontrado o trigger §trg_validar_restaurante_produto_grupo§. Ao centralizar os dados, os cinco guards já existentes no SUSHI devem continuar ativos; não devem ser substituídos pelas definições do CORONEL.
+
+A consulta a índices únicos confirmou que as tabelas operacionais compartilhadas têm índices únicos correspondentes nos dois bancos (por exemplo, telefone por restaurante, código de cupom por restaurante, token de idempotência por restaurante, pedido por pagamento, slug do restaurante e bairro por restaurante). O SUSHI também tem índices exclusivos adicionais das tabelas Asaas.
+
+As ações de exclusão nas FKs diferem materialmente:
+- SUSHI mantém em geral NO ACTION nas FKs das tabelas compartilhadas; sua exceção observada foi a FK da tabela Asaas de tentativas de pagamento para pedidos.
+- CORONEL usa várias regras CASCADE, RESTRICT e SET NULL em tabelas de catálogo e de pedidos (por exemplo, filhos de pedidos, itens/adicionais, combo e prato do dia).
+
+Portanto, não copiar FKs/ações ON DELETE do CORONEL para SUSHI automaticamente. O SUSHI é o destino e suas regras mais conservadoras devem ser preservadas; exclusão de produto/adicional com histórico deve ser decidida sem apagar snapshots de pedido.
+
+## 5B. Funções operacionais conferidas
+
+- §restaurante_atual()§ e §funcao_atual()§ obtêm o contexto de perfil ativo por §auth.uid()§. São SECURITY DEFINER com §search_path=public§ e precisam de revisão controlada.
+- §mudar_status§ obtém perfil ativo, carrega pedido com §restaurante_id = perfil.restaurante_id§ e trava a linha com FOR UPDATE. Verifica transição permitida, atribuição de entregador, motivo de cancelamento, registra histórico/auditoria e chama o bloqueio de administração quando pagamento online ainda não foi liberado.
+- §confirmar_pagamento§ obtém perfil ativo e papel permitido, confirma que o pedido é do mesmo restaurante, bloqueia confirmação manual de PIX/cartão online (que deve ser processada pelo Asaas), permite apenas formas presenciais e grava auditoria.
+- Essas funções já têm verificação tenant-aware de equipe; ainda precisam de teste RLS/roles real em ambiente isolado e de ajuste do search_path antes da unificação.
+
 ## 6. Ordem de implementação
 
 1. Preflight e inventário dos privilégios/policies.
