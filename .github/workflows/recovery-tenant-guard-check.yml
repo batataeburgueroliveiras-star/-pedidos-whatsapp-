@@ -35,3 +35,45 @@ jobs:
           node --check recovery/prototype/tenant-context.mjs
           node --check recovery/prototype/tenant-auth.mjs
           node --check recovery/prototype/menu-import.mjs
+
+  public-catalog-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - name: Checkout isolated recovery branch
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Load synthetic schema and tenant data
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f recovery/tests/catalog_rpc_fixture.sql
+      - name: Create proposed public catalog RPC
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f recovery/sql-draft/001_public_catalog_by_slug.sql
+      - name: Assert tenant isolation and public function grants
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f recovery/tests/catalog_rpc_assertions.sql
