@@ -24,3 +24,12 @@
 ## Validação de origem
 
 O arquivo original em produção contém a rota `?restaurante=`, o cliente Supabase e filtros de catálogo por `restaurante.id`. O branch `main` conectado automaticamente às prévias da Vercel é outro app offline ("Bistrô Central"); não publicar nem promover os deployments de preview da branch de recuperação.
+
+
+## Integração da RPC de catálogo — ainda isolada
+
+O HTML recuperado passou a chamar \`public_catalog_by_slug(p_slug)\` uma vez no \`loadCatalog()\` e usa os arrays do retorno para manter o mapeamento de produtos, adicionais, combos e taxas já existente. O frontend valida o slug retornado e falha fechado se algum produto trouxer \`restaurante_id\` diferente do restaurante carregado.
+
+O helper de áudio agora usa o UUID retornado por \`getRestaurantId()\` no módulo Supabase. Assim, ele não precisa consultar diretamente a tabela \`restaurantes\` por slug.
+
+Essa integração está só na branch recovery. A RPC existe apenas como SQL draft testado em PostgreSQL descartável; ela não foi aplicada ao Supabase. As demais consultas diretas de tabelas operacionais do painel continuam sob RLS e precisam de validação real antes de revogar grants.
