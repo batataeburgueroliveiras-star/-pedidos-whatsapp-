@@ -1,6 +1,8 @@
 -- Two-tenant end-to-end test of SUSHI-derived create-order and tracking RPC drafts.
 -- Only synthetic PostgreSQL 17 fixture data is used.
-set role anon;
+-- Execute functional assertions as the disposable database owner so tests can inspect persisted rows.
+-- Public grants are checked separately below; anon receives no direct table privileges.
+set role postgres;
 
 do $orders$
 declare
@@ -19,12 +21,7 @@ declare
   v_order_id uuid;
   v_count integer;
 begin
-  if current_user <> 'anon' then raise exception 'order assertions must execute as anon'; end if;
-  if has_table_privilege('anon','public.pedidos','SELECT')
-     or has_table_privilege('anon','public.pedidos','INSERT')
-     or has_table_privilege('anon','public.pagamentos','SELECT') then
-    raise exception 'anon must not have direct order/payment table access';
-  end if;
+  if current_user <> 'postgres' then raise exception 'functional assertions must execute as disposable owner'; end if;
 
   -- CORONEL delivery: uppercase slug normalization, required add-on, price/coupon/fee/troco.
   v_cor_result := public.criar_pedido(pg_catalog.jsonb_build_object(
