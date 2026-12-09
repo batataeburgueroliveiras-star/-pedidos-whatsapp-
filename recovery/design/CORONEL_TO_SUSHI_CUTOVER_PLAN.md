@@ -50,6 +50,13 @@ A função Edge `admin-convidar-funcionario` existente só permite que um admini
 - Implantação de produção observada: `dpl_FW8CVZZNVSPUyxAPpUepJUvcipkC`, estado READY, com alias do domínio SUSHI.
 - A implantação mais recente da branch de recuperação continua sendo prévia (`target:null)); não foi promovida para produção.
 
+### Vercel — aplicativo SUSHI atual
+
+- Projeto: `sushi2-pedidos-whatsapp`, ID `prj_1buTOp1D1tOQJVTGiUMuoOpgPH54`.
+- Domínio de produção verificado: `sushi2-pedidos-whatsapp.vercel.app`.
+- Implantação de produção observada: `dpl_FW8CVZZNVSPUyxAPpUepJUvcipkC`, estado READY, com alias do domínio SUSHI.
+- A implantação mais recente da branch de recuperação continua sendo prévia (`target:null`); não foi promovida para produção.
+
 ### Vercel — aplicativo antigo do CORONEL
 
 - Projeto: `-pedidos-whatsapp-`, ID `prj_P29HWqagMVkbyKnedFBvXTyAhKlG`.
@@ -82,6 +89,14 @@ A importação deve usar IDs novos ou um mapeamento determinístico por tabela; 
 - Na importação, o arquivo deverá ser copiado para `<NOVO_UUID_CORONEL>/som-pedidos` no bucket do SUSHI, e `configuracoes_som.arquivo_path` deverá apontar para o caminho novo. O bucket de destino já possui 1 objeto do Gushi; ele não deve ser sobrescrito.
 - O protótipo de importação gera esse mapeamento de Storage, mas não executa a cópia binária.
 
+### Storage e imagens do CORONEL
+
+- Os 138 produtos do CORONEL têm `imagem_path` vazio (nenhuma imagem referenciada).
+- O bucket `pedidos-order-sounds` existe nos dois projetos, é público e aceita áudio. No banco CORONEL há 1 objeto MP3 de 40.085 bytes.
+- A configuração de som usa o caminho `9b4d38f7-f6b2-4d51-adaf-61522465c15d/som-pedidos`.
+- Na importação, o arquivo precisará ser copiado para `<NOVO_UUID_CORONEL>/som-pedidos` no bucket do SUSHI e `configuracoes_som.arquivo_path` atualizado. O bucket de destino já contém 1 objeto do Gushi, que não pode ser sobrescrito.
+- O preparador de importação já produz esse mapeamento, mas não executa a cópia binária.
+
 ## Requisitos obrigatórios antes de autenticação compartilhada
 
 1. Substituir as 11 policies públicas fixadas em `sushi2` por leitura pública por slug, preferencialmente via RPC de catálogo com retorno restrito a campos públicos.
@@ -112,6 +127,13 @@ A importação deve usar IDs novos ou um mapeamento determinístico por tabela; 
 - `recovery/prototype/menu-import.mjs`: plano de remapeamento de UUIDs/FKs de categorias, produtos, grupos, adicionais, combos, pratos por dia, vínculos obrigatórios/opcionais, taxas, cupons e som.
 - A importação bloqueia a linha errada `Sushi`, recusa referências cruzadas, não copia a chave Pix e mantém o novo restaurante inicialmente fechado.
 - Foram escritos 9 testes de autenticação e 7 de transformação de cardápio; todos passam em Node.js local (16/16). São testes unitários com fixtures/clientes simulados, não testes de banco real nem E2E.
+
+## Protótipos e testes adicionados nesta etapa
+
+- `recovery/prototype/tenant-auth.mjs`: fluxo por e-mail/senha, verificação do UID, perfil ativo e correspondência do slug com o restaurante vinculado ao perfil.
+- `recovery/prototype/menu-import.mjs`: transforma o catálogo com novos UUIDs/FKs para restaurante, categorias, produtos, grupos, adicionais, vínculos obrigatórios/opcionais, combos, taxas, cupons e configuração de som.
+- O importador bloqueia a linha errada `Sushi`, rejeita dados de outro restaurante, não reutiliza UUIDs da origem, não copia a chave Pix e inicia o novo restaurante fechado.
+- Foram escritos 9 testes de autenticação e 7 de transformação do cardápio. Os 16 testes unitários passam em Node.js local com fixtures/clientes simulados; não são testes de banco real nem E2E.
 
 ## Bloqueios atuais
 
