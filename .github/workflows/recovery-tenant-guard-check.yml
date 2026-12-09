@@ -77,3 +77,27 @@ jobs:
         run: |
           psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
             -f recovery/tests/catalog_rpc_assertions.sql
+      - name: Load synthetic order tables and helper functions
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f recovery/tests/order_rpc_support_schema.sql
+      - name: Create tenant-aware order RPC draft
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f recovery/sql-draft/002_tenant_aware_create_order.sql
+      - name: Create tenant-aware tracking RPC draft
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f recovery/sql-draft/003_tenant_aware_track_order.sql
+      - name: Assert order creation, idempotency, and tracking isolation
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+            -f recovery/tests/order_rpc_assertions.sql
