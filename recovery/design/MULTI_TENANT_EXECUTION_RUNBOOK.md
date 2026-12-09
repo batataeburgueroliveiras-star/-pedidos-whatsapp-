@@ -6,7 +6,7 @@
 - Confirmar estado ACTIVE_HEALTHY dos dois bancos.
 - Gerar backup verificável antes de qualquer migração.
 - Registrar IDs dos projetos, migration heads, contagens por restaurante, policies, grants, functions, triggers, constraints, Storage e usuários Auth.
-- Manter o CORONEL antigo atendendo em \`pedidoscoronel.vercel.app\`.
+- Manter o CORONEL antigo atendendo em `pedidoscoronel.vercel.app`.
 - Bloquear alterações de catálogo enquanto se extrai snapshot de importação ou usar snapshot transacional consistente.
 
 ## Etapa 1 — ambiente isolado
@@ -37,10 +37,10 @@
 - Manter a aparência e as funcionalidades atuais do Gushi como regressão base.
 
 ## Etapa 5 — importação do catálogo CORONEL
-- Extrair snapshot consistente do restaurante \`coronel-gastrobar\` somente; excluir a linha vazia \`sushi2\` encontrada no banco CORONEL.
-- Aplicar \`menu-import.mjs\` para remapear IDs/FKs.
+- Extrair snapshot consistente do restaurante `coronel-gastrobar` somente; excluir a linha vazia `sushi2` encontrada no banco CORONEL.
+- Aplicar `menu-import.mjs` para remapear IDs/FKs.
 - Validar todas as contagens e as relações com o snapshot.
-- Copiar o arquivo MP3 no bucket \`pedidos-order-sounds\` para a pasta do novo restaurante e validar hash/tamanho; atualizar \`configuracoes_som\` na mesma fase transacional da configuração.
+- Copiar o arquivo MP3 no bucket `pedidos-order-sounds` para a pasta do novo restaurante e validar hash/tamanho; atualizar `configuracoes_som` na mesma fase transacional da configuração.
 - Não copiar chave Pix, usuário Auth, pedidos nem tentativa de pagamento no fluxo do cardápio.
 - Deixar o novo restaurante fechado, sem pagamentos online, até configuração/homologação.
 
