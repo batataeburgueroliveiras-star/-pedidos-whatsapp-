@@ -42,6 +42,15 @@ O código já usa \`signInWithPassword({ email, password })\`, busca \`perfis\` 
 
 A função Edge \`admin-convidar-funcionario\` existente só permite que um administrador ativo convide atendente/cozinha/entregador para o próprio restaurante. Ela não é um fluxo seguro para provisionar o administrador inicial de outro tenant.
 
+
+### Vercel — aplicativo antigo do CORONEL
+
+- Projeto: `-pedidos-whatsapp-`, ID `prj_P29HWqagMVkbyKnedFBvXTyAhKlG`.
+- Domínio de produção verificado: `pedidoscoronel.vercel.app` (verificado e associado a esse projeto).
+- Implantação de produção observada: `dpl_GzGPeYzJj5gG5o4Sj2whTvnLft5v`, estado READY, com alias `pedidoscoronel.vercel.app`.
+- O projeto também tem prévias READY com `target:null`; não confundir essas prévias com a produção.
+- Nenhum alias, domínio, deployment ou projeto Vercel do CORONEL foi modificado. A URL antiga deve continuar servindo o sistema antigo até a homologação completa do SUSHI multi-restaurante e o corte coordenado.
+
 ## Escopo da importação do CORONEL
 
 Importar para o restaurante CORONEL criado na base SUSHI, com remapeamento seguro de IDs e FKs:
