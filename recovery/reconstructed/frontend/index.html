@@ -118,10 +118,6 @@ async function loadCatalog(){
   categories:categories.map(x=>x.nome),categoryRows:categories,products:mappedProducts,fees:fees.map(x=>({id:x.id,nome:x.bairro,taxa:Number(x.valor),ativo:!!x.ativo})),
   coupons:Object.fromEntries(coupons.filter(x=>!x.valido_ate||new Date(x.valido_ate)>new Date()).map(x=>[String(x.codigo).toUpperCase(),Number(x.percentual)]))};
 }
- return {restaurant:{id:restaurant.id,name:restaurant.nome,hours:restaurant.horario||'',open:!!restaurant.aberto,prep:Number(restaurant.tempo_preparo_min||25),min:Number(restaurant.pedido_minimo||0),fee:Number(restaurant.taxa_padrao||0),wa:restaurant.whatsapp||'',pix:restaurant.pix_chave||''},
-  categories:categories.map(x=>x.nome),categoryRows:categories,products:mappedProducts,fees:fees.map(x=>({id:x.id,nome:x.bairro,taxa:Number(x.valor),ativo:!!x.ativo})),
-  coupons:Object.fromEntries(coupons.filter(x=>!x.valido_ate||new Date(x.valido_ate)>new Date()).map(x=>[String(x.codigo).toUpperCase(),Number(x.percentual)]))};
-}
 let lastProfileValidationError='';
 async function currentProfile(){
  const auth=await one(client.auth.getSession(),'Sessão'),session=auth&&auth.session;
