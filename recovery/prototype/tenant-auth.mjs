@@ -27,12 +27,7 @@ async function signOutQuietly(client) {
  * This module is a frontend guard. PostgreSQL RLS and server RPC checks are
  * still mandatory and must enforce the same restaurant boundary.
  */
-export async function authenticateForRestaurant({
-  client,
-  email,
-  password,
-  requestedSlug
-}) {
+export async function authenticateForRestaurant({ client, email, password, requestedSlug }) {
   if (!client?.auth?.signInWithPassword || !client?.auth?.getUser || !client?.auth?.signOut) {
     throw new TypeError("Cliente de autenticação inválido.");
   }
@@ -42,12 +37,12 @@ export async function authenticateForRestaurant({
 
   const expectedSlug = normalizeTenantSlug(requestedSlug);
   const normalizedEmail = normalizeLoginEmail(email);
+  const signIn = await client.auth.signInWithPassword({ email: normalizedEmail, password });
 
-  const signIn = await client.auth.signInWithPassword({
-    email: normalizedEmail,
-    password
-  });
-  if (signIn?.error) throw new Error("E-mail ou senha inválidos.");
+  if (signIn?.error || !signIn?.data?.user?.id) {
+    await signOutQuietly(client);
+    throw new Error("E-mail ou senha inválidos.");
+  }
 
   try {
     const authResult = await client.auth.getUser();
@@ -55,6 +50,9 @@ export async function authenticateForRestaurant({
       throw new Error("Não foi possível validar a sessão.");
     }
     const user = authResult.data.user;
+    if (user.id !== signIn.data.user.id) {
+      throw new Error("A sessão autenticada não corresponde à tentativa de login.");
+    }
 
     const profileResult = await client
       .from("perfis")
