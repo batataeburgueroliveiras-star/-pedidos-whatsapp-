@@ -36,6 +36,10 @@
 - A segunda linha chamada Sushi reaproveita o UUID real do Gushi. Não importar essa linha para o SUSHI nem tratá-la como fonte de catálogo do CORONEL.
 - As policies públicas foram feitas para banco isolado e algumas não filtram restaurante_id. Não copiá-las para uma base compartilhada.
 
+### Compatibilidade estrutural do catálogo
+
+A comparação de `information_schema.columns` nos dois projetos confirmou o mesmo conjunto de colunas, tipos, nulabilidade e defaults nas 12 tabelas relevantes inspecionadas: `restaurantes`, `categorias`, `produtos`, `grupos_adicionais`, `adicionais`, `produto_grupos_adicionais`, `produto_adicionais_excluidos`, `combo_itens`, `prato_dia_dias`, `cupons`, `taxas_entrega` e `configuracoes_som`. Isso permite preparar o mesmo mapeamento lógico, mas não elimina a necessidade de testar constraints, triggers, RLS, RPCs e regras de negócio do banco de destino.
+
 ### Autenticação identificada no frontend recuperado
 
 O código já usa `signInWithPassword({ email, password })`, busca `perfis` pelo ID do usuário autenticado e rejeita perfis ausentes/inativos. O fluxo recuperado ainda não compara o tenant do perfil com o slug solicitado na URL; isso foi acrescentado como protótipo em `tenant-auth.mjs`, com testes unitários.
@@ -100,7 +104,7 @@ A importação deve usar IDs novos ou um mapeamento determinístico por tabela; 
 ## Requisitos obrigatórios antes de autenticação compartilhada
 
 1. Substituir as 11 policies públicas fixadas em `sushi2` por leitura pública por slug, preferencialmente via RPC de catálogo com retorno restrito a campos públicos.
-2. Manter perfil autenticado sempre amarrado a `restaurante_atual()`; INSERT/UPDATE também devem usar `WITH CHECK`.
+2. Corrigir também a policy atual `produtos_equipe`, que permite leitura de produtos ativos sem restringir o restaurante; todas as policies autenticadas devem exigir `restaurante_id = restaurante_atual()` e INSERT/UPDATE devem usar `WITH CHECK`.
 3. Todas as tabelas filhas de pedidos devem validar o restaurante do pedido pai.
 4. Validar relações categoria/produto/grupo/adicional/combo para impedir FKs cruzadas entre tenants.
 5. Ajustar RPCs de pedido para receber o contexto de catálogo e resolver o restaurante no servidor, sem aceitar UUID arbitrário do navegador.
