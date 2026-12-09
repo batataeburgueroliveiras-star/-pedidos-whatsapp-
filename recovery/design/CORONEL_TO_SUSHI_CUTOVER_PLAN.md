@@ -67,6 +67,13 @@ Foi adicionado em `recovery/reconstructed/frontend/index.html` um patch isolado:
 
 O patch ainda não foi publicado e não substitui RLS nem RPC server-side.
 
+## Triggers, índices e FKs — diferença real a preservar
+
+- O SUSHI tem cinco triggers de integridade: combo tenant, bloqueio de adicional excluído, prato do dia tenant, exclusão de adicional tenant e vínculo produto/grupo tenant.
+- O CORONEL tem somente o trigger de vínculo produto/grupo tenant nas tabelas compartilhadas inspecionadas.
+- Os índices únicos das tabelas operacionais compartilhadas são equivalentes nos dois bancos para telefone por restaurante, combo/produto, cupom por restaurante, pagamento por pedido, referência do provedor, hash/número do pedido, token de idempotência por restaurante, usuário por restaurante, dia do prato, slug e bairro por restaurante. SUSHI tem índices exclusivos extras do Asaas.
+- As ações ON DELETE são diferentes: SUSHI usa em geral NO ACTION nas FKs compartilhadas; CORONEL usa diversas CASCADE/RESTRICT/SET NULL. Preservar as regras mais conservadoras do SUSHI e não copiar ações de exclusão do CORONEL em massa.
+
 ## RPCs — achados reais
 
 - SUSHI `criar_pedido(jsonb)` ainda seleciona exclusivamente slug `sushi2`. O cliente já envia o slug em `p->>'restaurante'`.
@@ -74,6 +81,7 @@ O patch ainda não foi publicado e não substitui RLS nem RPC server-side.
 - A versão CORONEL resolve slug dinamicamente, mas não tem as proteções online do SUSHI. Adaptar a versão SUSHI, usando a resolução dinâmica, sem substituir o corpo por uma versão mais fraca.
 - SUSHI `consultar_pedido` também rejeita qualquer slug diferente de `sushi2`; CORONEL resolve dinamicamente. Precisa virar tenant-aware e manter retorno mínimo.
 - SUSHI tem proteção de status que impede avançar pedido online não confirmado. Preservar.
+- `mudar_status` confere perfil ativo, pedido do mesmo restaurante, transição válida, atribuição de entregador, motivo de cancelamento e registra histórico/auditoria. `confirmar_pagamento` também exige pedido do mesmo restaurante e bloqueia confirmação manual de métodos online; esses guards precisam continuar tenant-aware.
 - Funções SECURITY DEFINER estão com `search_path` definido como `public` ou `public, extensions` em diversos casos; revisar uma a uma, qualificar relações e reduzir EXECUTE.
 
 ## Segurança — bloqueios confirmados
@@ -101,9 +109,8 @@ O patch ainda não foi publicado e não substitui RLS nem RPC server-side.
 
 ## Testes e artefatos já preparados
 
-- 9 testes unitários de autenticação/tenant.
-- 7 testes unitários de transformação do catálogo.
-- Total: 16 testes de protótipos aprovados anteriormente em Node.js local, com fixtures e cliente simulado.
+- 6 testes de contexto, 9 de autenticação e 7 de transformação do catálogo: 22 testes unitários, todos aprovados no GitHub Actions.
+- 6 testes estáticos de frontend também aprovados; total CI 28/28, 0 falhas.
 - Testes estáticos de fonte do frontend foram adicionados, junto com workflow GitHub Actions de somente leitura/testes, na branch recovery. A execução do workflow ainda deve ser conferida pelo status do GitHub.
 - SQL read-only de preflight: `recovery/tests/TENANT_PREFLIGHT_READ_ONLY.sql`.
 - Matriz de segurança: `recovery/design/MULTI_TENANT_SECURITY_POLICY_MATRIX.md`.
