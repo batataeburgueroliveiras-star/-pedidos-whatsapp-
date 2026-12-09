@@ -12,6 +12,13 @@ begin
     raise exception 'assertions are not executing as anon';
   end if;
 
+  if has_table_privilege('anon', 'public.produtos', 'SELECT') then
+    raise exception 'anon must not SELECT the base products table';
+  end if;
+  if has_table_privilege('anon', 'public.restaurantes', 'SELECT') then
+    raise exception 'anon must not SELECT the base restaurants table';
+  end if;
+
   v_catalog := public.public_catalog_by_slug('  CORONEL-GASTROBAR  ');
   if v_catalog is null then raise exception 'CORONEL catalog unexpectedly NULL'; end if;
   if v_catalog #>> '{restaurant,slug}' <> 'coronel-gastrobar' then
