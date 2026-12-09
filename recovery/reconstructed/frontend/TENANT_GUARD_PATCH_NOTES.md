@@ -6,16 +6,16 @@
 
 ## Correções incluídas
 
-1. Depois de \`auth.getUser()\`, a consulta ao perfil exige perfil ativo.
-2. O perfil autenticado precisa ter \`restaurante_id\` igual ao UUID do restaurante resolvido pelo slug na rota.
+1. Depois de `auth.getUser()`, a consulta ao perfil exige perfil ativo.
+2. O perfil autenticado precisa ter `restaurante_id` igual ao UUID do restaurante resolvido pelo slug na rota.
 3. Sessões sem perfil ativo ou de outro restaurante são encerradas; no login é mostrada mensagem específica para conta de outro restaurante.
-4. \`applyRemoteProfile\` faz a mesma verificação antes de buscar equipe, pedidos ou iniciar subscriptions.
+4. `applyRemoteProfile` faz a mesma verificação antes de buscar equipe, pedidos ou iniciar subscriptions.
 5. Chaves LocalStorage/SessionStorage de carrinho/local demo, dados pessoais do cliente e códigos de acompanhamento passam a incluir o slug do restaurante para separar estados entre estabelecimentos.
 
 ## O que este patch não faz
 
 - Não altera as policies RLS, GRANTs nem RPCs no Supabase.
-- Não torna \`criar_pedido\` ou \`consultar_pedido\` multi-restaurante no servidor.
+- Não torna `criar_pedido` ou `consultar_pedido` multi-restaurante no servidor.
 - Não cria o restaurante CORONEL na base SUSHI.
 - Não migra catálogo, pedidos, usuários, Storage, pagamentos ou segredos.
 - Não foi testado num navegador real nem publicado.
@@ -23,4 +23,4 @@
 
 ## Validação de origem
 
-O arquivo original em produção contém a rota \`?restaurante=\`, o cliente Supabase e filtros de catálogo por \`restaurante.id\`. O branch \`main\` conectado automaticamente às prévias da Vercel é outro app offline ("Bistrô Central"); não publicar nem promover os deployments de preview da branch de recuperação.
+O arquivo original em produção contém a rota `?restaurante=`, o cliente Supabase e filtros de catálogo por `restaurante.id`. O branch `main` conectado automaticamente às prévias da Vercel é outro app offline ("Bistrô Central"); não publicar nem promover os deployments de preview da branch de recuperação.
