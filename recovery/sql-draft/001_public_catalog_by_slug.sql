@@ -23,7 +23,7 @@ declare
   v_combo_rows jsonb;
   v_weekday_rows jsonb;
 begin
-  v_slug := pg_catalog.lower(pg_catalog.btrim(pg_catalog.coalesce(p_slug, '')));
+  v_slug := pg_catalog.lower(pg_catalog.btrim(coalesce(p_slug, '')));
 
   if pg_catalog.length(v_slug) < 2
      or pg_catalog.length(v_slug) > 63
@@ -43,7 +43,7 @@ begin
   -- The public restaurant fields deliberately match the current customer UI.
   -- pix_chave is a public receiving key in the existing storefront, not an API secret.
   -- Provider credentials, team data, customer records and internal settings are excluded.
-  select pg_catalog.coalesce(
+  select coalesce(
     pg_catalog.jsonb_agg(
       pg_catalog.jsonb_build_object(
         'id', c.id,
@@ -60,7 +60,7 @@ begin
   where c.restaurante_id = v_restaurant.id
     and c.ativo = true;
 
-  select pg_catalog.coalesce(
+  select coalesce(
     pg_catalog.jsonb_agg(
       pg_catalog.jsonb_build_object(
         'id', p.id,
@@ -96,7 +96,7 @@ begin
       )
     );
 
-  select pg_catalog.coalesce(
+  select coalesce(
     pg_catalog.jsonb_agg(
       pg_catalog.jsonb_build_object(
         'id', g.id,
@@ -115,7 +115,7 @@ begin
   where g.restaurante_id = v_restaurant.id
     and g.ativo = true;
 
-  select pg_catalog.coalesce(
+  select coalesce(
     pg_catalog.jsonb_agg(
       pg_catalog.jsonb_build_object(
         'id', a.id,
@@ -142,7 +142,7 @@ begin
     and a.ativo = true
     and a.disponivel = true;
 
-  select pg_catalog.coalesce(
+  select coalesce(
     pg_catalog.jsonb_agg(
       pg_catalog.jsonb_build_object(
         'produto_id', link.produto_id,
@@ -167,7 +167,7 @@ begin
    and g.ativo = true
   where link.restaurante_id = v_restaurant.id;
 
-  select pg_catalog.coalesce(
+  select coalesce(
     pg_catalog.jsonb_agg(
       pg_catalog.jsonb_build_object(
         'id', fee.id,
@@ -184,7 +184,7 @@ begin
   where fee.restaurante_id = v_restaurant.id
     and fee.ativo = true;
 
-  select pg_catalog.coalesce(
+  select coalesce(
     pg_catalog.jsonb_agg(
       pg_catalog.jsonb_build_object(
         'codigo', coupon.codigo,
@@ -201,7 +201,7 @@ begin
   where coupon.restaurante_id = v_restaurant.id
     and coupon.ativo = true;
 
-  select pg_catalog.coalesce(
+  select coalesce(
     pg_catalog.jsonb_agg(
       pg_catalog.jsonb_build_object(
         'combo_produto_id', ci.combo_produto_id,
@@ -225,7 +225,7 @@ begin
    and component_product.ativo = true
   where ci.restaurante_id = v_restaurant.id;
 
-  select pg_catalog.coalesce(
+  select coalesce(
     pg_catalog.jsonb_agg(
       pg_catalog.jsonb_build_object(
         'produto_id', day_product.produto_id,
