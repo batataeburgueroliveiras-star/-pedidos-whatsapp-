@@ -64,3 +64,18 @@ test("todos os scripts inline do HTML continuam sintaticamente válidos", () => 
   assert.ok(scripts.length >= 2, "HTML deveria conter os dois scripts inline da aplicação");
   scripts.forEach((source,index) => new Script(source,{filename:"inline-script-"+index+".js"}));
 });
+
+
+test("loadCatalog uses the tenant-scoped public RPC instead of direct catalog table reads", () => {
+  const code = sectionBetween("async function loadCatalog()", "let lastProfileValidationError=");
+  assert.match(code, /client\.rpc\('public_catalog_by_slug',\{p_slug:RESTAURANT_SLUG\}\)/);
+  assert.match(code, /products\.some\(p=>p\.restaurante_id!==restaurant\.id\)/);
+  assert.doesNotMatch(code, /\.from\('(categorias|produtos|grupos_adicionais|adicionais|produto_grupos_adicionais|taxas_entrega|cupons|combo_itens|prato_dia_dias)'/);
+});
+
+test("shared sound helper reuses the restaurant UUID already resolved by the catalog", () => {
+  const code = sectionBetween("async function sharedSoundRestaurantId()", "async function refreshSharedSound");
+  assert.match(code, /db\.getRestaurantId\(\)/);
+  assert.doesNotMatch(code, /\.from\('restaurantes'\)/);
+  assert.match(html, /getRestaurantId:\(\)=>selectedRestaurantId/);
+});
