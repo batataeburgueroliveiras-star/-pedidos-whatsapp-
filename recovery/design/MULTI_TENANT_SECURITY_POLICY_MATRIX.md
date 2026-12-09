@@ -12,9 +12,9 @@ Os dois projetos estão ACTIVE_HEALTHY e têm RLS habilitado em todas as tabelas
 | SUSHI | 26 | 26 | 0 |
 | CORONEL | 23 | 23 | 0 |
 
-A diferença estrutural material é que o SUSHI tem três tabelas extras de pagamento Asaas: \`asaas_payment_attempts\`, \`asaas_webhook_events\` e \`asaas_webhook_settings\`. O CORONEL não tem essas tabelas no schema público.
+A diferença estrutural material é que o SUSHI tem três tabelas extras de pagamento Asaas: `asaas_payment_attempts`, `asaas_webhook_events` e `asaas_webhook_settings`. O CORONEL não tem essas tabelas no schema público.
 
-RLS não substitui GRANT. As duas camadas precisam ser revistas juntas. A inspeção encontrou GRANTs de INSERT/UPDATE para \`authenticated\` em algumas tabelas nas quais a policy atual só permite SELECT; a ausência de policy aplicável bloqueia a linha, mas os privilégios excessivos devem ser reduzidos para defesa em profundidade.
+RLS não substitui GRANT. As duas camadas precisam ser revistas juntas. A inspeção encontrou GRANTs de INSERT/UPDATE para `authenticated` em algumas tabelas nas quais a policy atual só permite SELECT; a ausência de policy aplicável bloqueia a linha, mas os privilégios excessivos devem ser reduzidos para defesa em profundidade.
 
 ## 2. Matriz alvo por conjunto de tabelas
 
@@ -34,66 +34,66 @@ RLS não substitui GRANT. As duas camadas precisam ser revistas juntas. A inspe�
 
 ### SUSHI
 
-- Onze policies públicas incluem o slug literal \`sushi2\`; isso protege o único restaurante atual, mas não aceita um segundo catálogo.
-- A função \`criar_pedido(jsonb)\` seleciona o restaurante \`sushi2\`; não está pronta para o CORONEL.
-- A função \`consultar_pedido(text,text)\` valida o slug \`sushi2\`; precisa se tornar tenant-aware mantendo o código de rastreio vinculado ao restaurante.
-- A policy \`produtos_equipe\` foi inspecionada com condição permissiva do tipo \`ativo OR restaurante_id = restaurante_atual()\`. Em uma base compartilhada isso permite leitura de produtos ativos de outros restaurantes por qualquer usuário autenticado. Deve ser substituída por escopo estrito do tenant.
+- Onze policies públicas incluem o slug literal `sushi2`; isso protege o único restaurante atual, mas não aceita um segundo catálogo.
+- A função `criar_pedido(jsonb)` seleciona o restaurante `sushi2`; não está pronta para o CORONEL.
+- A função `consultar_pedido(text,text)` valida o slug `sushi2`; precisa se tornar tenant-aware mantendo o código de rastreio vinculado ao restaurante.
+- A policy `produtos_equipe` foi inspecionada com condição permissiva do tipo `ativo OR restaurante_id = restaurante_atual()`. Em uma base compartilhada isso permite leitura de produtos ativos de outros restaurantes por qualquer usuário autenticado. Deve ser substituída por escopo estrito do tenant.
 - As policies públicas do catálogo ainda dão acesso direto a tabelas-base por anon. A arquitetura alvo é reduzir isso para RPC pública que devolve somente os campos necessários.
 - O SUSHI mantém uma proteção adicional no fluxo de status: pedido pago online não deve avançar antes da confirmação do pagamento. Essa regra precisa ser preservada na RPC tenant-aware.
 
 ### CORONEL
 
 As policies atuais foram projetadas para uma instalação com um único restaurante por banco. Na base compartilhada, são insuficientes:
-- \`produtos_publico\`, \`categorias_publico\`, \`grupos_publico\` e \`taxas_publico\` filtram somente \`ativo\`.
-- \`cupons_publico\` filtra validade/atividade, mas não restaurante.
-- \`restaurante_publico\` usa \`true\`.
-- \`produto_adicionais_excluidos\` tem policy pública \`true\`.
-- \`adicionais_publico\` valida atividade/grupo ativo, mas não limita ao restaurante solicitado.
-- \`combo_itens_public_select\`, \`prato_dia_public_select\` e \`vinculos_publico\` verificam relações internas, mas não limitam a consulta ao tenant público solicitado.
-- \`categorias_equipe\` e \`grupos_equipe\` usam condição do tipo \`ativo OR restaurante_id = restaurante_atual()\`.
-- \`produtos_equipe\` usa condição do tipo \`ativo OR restaurante_id = restaurante_atual()\`.
-- Policies em endereços, itens, histórico e ocorrências verificam a existência do pedido, mas algumas não confirmam que o pedido pertence a \`restaurante_atual()\`.
-- \`pagamentos_leitura\` permite leitura a partir da existência do pedido, sem comparação explícita do tenant. Isso precisa ser corrigido antes de compartilhar a base.
+- `produtos_publico`, `categorias_publico`, `grupos_publico` e `taxas_publico` filtram somente `ativo`.
+- `cupons_publico` filtra validade/atividade, mas não restaurante.
+- `restaurante_publico` usa `true`.
+- `produto_adicionais_excluidos` tem policy pública `true`.
+- `adicionais_publico` valida atividade/grupo ativo, mas não limita ao restaurante solicitado.
+- `combo_itens_public_select`, `prato_dia_public_select` e `vinculos_publico` verificam relações internas, mas não limitam a consulta ao tenant público solicitado.
+- `categorias_equipe` e `grupos_equipe` usam condição do tipo `ativo OR restaurante_id = restaurante_atual()`.
+- `produtos_equipe` usa condição do tipo `ativo OR restaurante_id = restaurante_atual()`.
+- Policies em endereços, itens, histórico e ocorrências verificam a existência do pedido, mas algumas não confirmam que o pedido pertence a `restaurante_atual()`.
+- `pagamentos_leitura` permite leitura a partir da existência do pedido, sem comparação explícita do tenant. Isso precisa ser corrigido antes de compartilhar a base.
 
 ## 4. Regras inegociáveis para a implementação
 
 1. O slug recebido na URL só seleciona o catálogo público. Não autentica nem autoriza funcionário.
-2. O tenant administrativo é sempre obtido de \`auth.uid() -> perfis.id -> perfis.restaurante_id\`; o navegador não escolhe o UUID do restaurante para uma operação administrativa.
-3. Todas as policies de equipe usam \`restaurante_id = restaurante_atual()\` ou validam o pedido pai com essa comparação explícita.
-4. Toda policy de INSERT/UPDATE usa \`WITH CHECK\`, não apenas \`USING\`.
+2. O tenant administrativo é sempre obtido de `auth.uid() -> perfis.id -> perfis.restaurante_id`; o navegador não escolhe o UUID do restaurante para uma operação administrativa.
+3. Todas as policies de equipe usam `restaurante_id = restaurante_atual()` ou validam o pedido pai com essa comparação explícita.
+4. Toda policy de INSERT/UPDATE usa `WITH CHECK`, não apenas `USING`.
 5. Tabelas filhas validam a relação com o pedido pai; tabelas de vínculos de catálogo validam os dois registros relacionados e o tenant de ambos.
 6. Conceder só os privilégios necessários por role. RLS não remove GRANT.
 7. Não conceder SELECT público diretamente a dados pessoais, pedidos, pagamentos, perfis, endereço, auditoria ou eventos Asaas.
 8. Consultas Edge com service role devem incluir filtro explícito de restaurante/pedido; service role ignora RLS.
-9. Cada função SECURITY DEFINER deve ter \`search_path = ''\`, nomes de objetos qualificados por schema e EXECUTE revogado de PUBLIC/roles que não precisam chamá-la.
+9. Cada função SECURITY DEFINER deve ter `search_path = ''`, nomes de objetos qualificados por schema e EXECUTE revogado de PUBLIC/roles que não precisam chamá-la.
 10. Não publicar uma RPC SECURITY DEFINER no schema exposto sem revisar retorno, validações, grants e tenant derivado.
 11. Realtime deve ser filtrado por restaurante, mas o filtro do canal não é uma fronteira de segurança; RLS continua obrigatório.
 12. Cache e chaves localStorage/sessionStorage precisam incluir o UUID do restaurante e ser limpos ao trocar de contexto.
 
 ## 5. Funções SECURITY DEFINER — achado e tratamento
 
-A inspeção encontrou funções SECURITY DEFINER com \`search_path=public\` ou \`search_path=public, extensions\` no SUSHI e no CORONEL. A função \`process_asaas_webhook\` e \`concluir_primeiro_acesso\` do SUSHI já aparecem com search_path vazio. Não fazer alteração em massa: cada função precisa ter o corpo revisto e referências qualificadas antes de fixar \`search_path = ''\`.
+A inspeção encontrou funções SECURITY DEFINER com `search_path=public` ou `search_path=public, extensions` no SUSHI e no CORONEL. A função `process_asaas_webhook` e `concluir_primeiro_acesso` do SUSHI já aparecem com search_path vazio. Não fazer alteração em massa: cada função precisa ter o corpo revisto e referências qualificadas antes de fixar `search_path = ''`.
 
 Funções a revisar explicitamente:
-- \`restaurante_atual()\`
-- \`funcao_atual()\`
-- \`criar_pedido(jsonb)\`
-- \`consultar_pedido(text,text)\`
-- \`mudar_status(uuid,status_pedido,text)\`
-- \`admin_salvar_config(jsonb)\`
-- \`admin_salvar_bairro(uuid,text,numeric,boolean)\`
-- \`admin_salvar_cupons(jsonb)\`
-- \`admin_definir_perfil_ativo(uuid,boolean)\`
-- \`concluir_primeiro_acesso()\`
-- \`process_asaas_webhook(...)\` no SUSHI
+- `restaurante_atual()`
+- `funcao_atual()`
+- `criar_pedido(jsonb)`
+- `consultar_pedido(text,text)`
+- `mudar_status(uuid,status_pedido,text)`
+- `admin_salvar_config(jsonb)`
+- `admin_salvar_bairro(uuid,text,numeric,boolean)`
+- `admin_salvar_cupons(jsonb)`
+- `admin_definir_perfil_ativo(uuid,boolean)`
+- `concluir_primeiro_acesso()`
+- `process_asaas_webhook(...)` no SUSHI
 
-Não conceder EXECUTE a \`anon\` em funções administrativas. As RPCs públicas de catálogo, criação de pedido e rastreamento devem ter contratos distintos das RPCs administrativas e retornar somente dados mínimos.
+Não conceder EXECUTE a `anon` em funções administrativas. As RPCs públicas de catálogo, criação de pedido e rastreamento devem ter contratos distintos das RPCs administrativas e retornar somente dados mínimos.
 
 ## 6. Ordem de implementação
 
 1. Preflight e inventário dos privilégios/policies.
 2. Validar integridade das FKs e relações do catálogo.
-3. Ajustar policies de equipe e tabela filha, incluindo o bug \`ativo OR tenant\`.
+3. Ajustar policies de equipe e tabela filha, incluindo o bug `ativo OR tenant`.
 4. Criar RPC pública de catálogo por slug e revogar SELECT anon nas tabelas-base quando o frontend já usar a RPC.
 5. Tornar criação e rastreamento de pedido tenant-aware, preservando regras de horário, preço, adicionais obrigatórios, taxas, cupom e proteção de pagamento.
 6. Adaptar RPCs administrativas e provisionamento de equipe.
@@ -118,7 +118,7 @@ Não conceder EXECUTE a \`anon\` em funções administrativas. As RPCs públicas
 
 ## 8. Referência técnica externa
 
-O desenho segue a separação entre GRANT e RLS, o uso de role explícita nas policies, \`WITH CHECK\` para gravações, a revisão de SECURITY DEFINER/\`search_path\` e a restrição de EXECUTE conforme a documentação atual do Supabase:
+O desenho segue a separação entre GRANT e RLS, o uso de role explícita nas policies, `WITH CHECK` para gravações, a revisão de SECURITY DEFINER/`search_path` e a restrição de EXECUTE conforme a documentação atual do Supabase:
 - https://supabase.com/docs/guides/database/postgres/row-level-security
 - https://supabase.com/docs/guides/database/functions
 - https://supabase.com/docs/guides/api/securing-your-api
