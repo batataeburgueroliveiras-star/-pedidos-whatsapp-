@@ -57,8 +57,7 @@ begin
     )
   );
 end
-$function$
-
+$function$;
 
 revoke all on function public.consultar_pedido(text,text) from public;
 grant execute on function public.consultar_pedido(text,text) to anon, authenticated;
